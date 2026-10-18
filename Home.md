@@ -13,7 +13,29 @@ This project explores the journey of taking raw shell logic, isolating it within
 The system relies on a strictly layered, automated stack designed to eliminate manual intervention:
 
 ---
+```text
+[ LOCAL DEVELOPMENT ]                     [ CLOUD ORCHESTRATION ]
++-------------------------+               +-----------------------------------+
 
+|  Mac Terminal Terminal  |               |       GitHub Cloud Servers        |
+|  ====================== |               |       ====================        |
+|  1. Edit logic in Vim   |               |                                   |
+|            |            |               |  5. Wakes up on Code Push Event   |
+|            v            |               |                 |                 |
+|  2. Version with Git    |               |                 v                 |
+|            |            |               |  6. Provision Ubuntu Runner VM    |
+|            v            |               |                 |                 |
+|  3. Run Local Cron Job  |               |                 v                 |
+|            |            |               |  7. Pull 'actions/checkout@v5'    |
+|            v            |               |                 |                 |
+|  4. Test Local Docker   |               |                 v                 |
+|                         |               |  8. Fire 'docker build' Pipeline  |
++-------------------------+               |                 |                 |
+
+             |                            |                 v                 |
+             +---- [ git push main ] ---->|  9. Pass Integration Tests (200)  |
+                                          +-----------------------------------+
+```
 ## 💾 Layer 1: Core Automation Logic (Bash & Vim)
 Everything starts at the system layer. Using **Vim** as a terminal-native workspace, I constructed an executable script that queries an endpoint, assesses its structural stability, and cleans up after itself.
 
