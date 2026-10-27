@@ -1,7 +1,7 @@
 # 💾 Core Application Architecture & Log Aggregation
 
 ## 🔧 Automated Core Script (`uptime_monitor.sh`)
-Our system logic is written in Unix shell formatting. It performs clean network pings, runs a conditional log check, executes automated file system rotation to save host disk space, and initiates external network stream transfers.
+Our system logic is written in Unix shell formatting. It handles rolling failure windows, prevents alert fatigue, executes self-cleaning log rotations, and securely handles authorization variables via programmatic system memory boundaries.
 
 ```bash
 #!/bin/bash
@@ -10,50 +10,79 @@ Our system logic is written in Unix shell formatting. It performs clean network 
 URL="https://httpbin.org"
 LOG_FILE="server_status.log"
 MAX_LINES=10
+FAILURE_THRESHOLD=3  # Must fail 3 consecutive times to trigger Slack
+COUNTER_FILE=".failure_counter"
+
+# Inherit secure Slack link dynamically from system memory environment
+SLACK_WEBHOOK_URL="\${SLACK_WEBHOOK_URL}"
+
+# Initialize counter file if it doesn't exist
+if [ ! -f "\$COUNTER_FILE" ]; then
+    echo "0" > "\$COUNTER_FILE"
+fi
 
 echo "=== Starting Uptime Check ==="
 
 # 1. Capture the raw network response code
-STATUS_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
-TIMESTAMP=$(date "+%Y-%m-%d %H:%M:%S")
+STATUS_CODE=\((curl -s -o /dev/null -w "\%{http_code}" "\)URL")
+TIMESTAMP=\$(date "+%Y-%m-%d %H:%M:%S")
+
+# Read the current persistent counter value out of storage into terminal memory
+CURRENT_FAILURES=(cat "COUNTER_FILE")
 
 # 2. Evaluate environmental conditions
-if [ "$STATUS_CODE" -eq 200 ]; then
-    echo "[$TIMESTAMP] SUCCESS: Website is UP ($STATUS_CODE)" >> "$LOG_FILE"
+if [ "\$STATUS_CODE" -eq 200 ]; then
+    echo "[\$TIMESTAMP] SUCCESS: Website is UP (\(STATUS_CODE)" >> "\)LOG_FILE"
+    
+    # System Healed: Reset sequential failure tracking file back to zero
+    echo "0" > "\$COUNTER_FILE"
 else
-    echo "[$TIMESTAMP] ALERT: Website is DOWN ($STATUS_CODE)" >> "$LOG_FILE"
+    # Increment our local tracking variable safely
+    CURRENT_FAILURES=\$((CURRENT_FAILURES + 1))
+    echo "\(CURRENT_FAILURES" > "\)COUNTER_FILE"
+    
+    echo "[\(TIMESTAMP] ALERT: Website is DOWN (\)STATUS_CODE). Consecutive failure count: \$CURRENT_FAILURES/\(FAILURE_THRESHOLD" >> "\)LOG_FILE"
+    
+    # 3. Threshold Check: Secure integer evaluation barrier
+    if [ "\(CURRENT_FAILURES" -eq "\)FAILURE_THRESHOLD" ]; then
+        echo "[\(TIMESTAMP] INCIDENT BREACH: Threshold reached (\)FAILURE_THRESHOLD). Firing P1 Slack Alert..."
+        curl -s -X POST -H 'Content-type: application/json' \
+        --data '{"text":"🚨 *Chattter P1 Incident Breach* 🚨\n*Incident:* Target Website has been DOWN for '"\$FAILURE_THRESHOLD"' consecutive checks!\n*Status Code:* '"\(STATUS_CODE"'\n*Timestamp:* '"\)TIMESTAMP"'"}' \
+        "\$SLACK_WEBHOOK_URL"
+    fi
 fi
 
-# 3. Log Rotation: Defends the host filesystem from running out of storage space
-if [ -f "$LOG_FILE" ] && [ "$(wc -l < "$LOG_FILE")" -gt "$MAX_LINES" ]; then
-    echo "[$TIMESTAMP] SYSTEM: Log file exceeded $MAX_LINES lines. Rotating logs..."
-    tail -n "$MAX_LINES" "$LOG_FILE" > temp.log && mv temp.log "$LOG_FILE"
+# 4. DevOps Log Rotation
+if [ -f "\(LOG_FILE" ] && [ "\)(wc -l < "\(LOG_FILE")" -gt "\)MAX_LINES" ]; then
+    echo "[\(TIMESTAMP] SYSTEM: Log file exceeded\)MAX_LINES lines. Rotating logs..."
+    tail -n "\(MAX_LINES" "\)LOG_FILE" > temp.log && mv temp.log "\$LOG_FILE"
 fi
 
-# 4. Phase 7 Cloud Sync Pipeline
-echo "[$TIMESTAMP] PIPELINE: Syncing logs to AWS S3 Cloud Storage..."
-/usr/local/bin/aws s3 cp "$LOG_FILE" s3://chattter-log-vault-mrowens/server_status.log --quiet
+# 5. Cloud Data Pipeline: Stream logs to central AWS S3 storage bucket vault
+echo "[\$TIMESTAMP] PIPELINE: Syncing logs to AWS S3 Cloud Storage..."
+aws s3 cp "\$LOG_FILE" s3://chattter-log-vault-mrowens/server_status.log --quiet
 
 echo "=== Check Complete. Log updated. ==="
 ```
 
 ## 📦 Container Environmental Isolation (`Dockerfile`)
-To guarantee our script runs identically regardless of underlying host hardware quirks, it is baked into an isolated Linux image layer.
+Our image layers automatically bundle and install the native Linux `aws-cli` tool utilities to eliminate local path dependency problems.
 
 ```dockerfile
 FROM alpine:latest
-RUN apk add --no-cache bash curl
+RUN apk add --no-cache bash curl aws-cli
 WORKDIR /app
 COPY uptime_monitor.sh .
 RUN chmod +x uptime_monitor.sh
 CMD ["./uptime_monitor.sh"]
 ```
 
-## ⏱️ Local Automation Schedule (`crontab -e`)
-To place checks on autopilot locally, we use the native macOS background cron daemon:
-
-```text
-PATH=/Users/mrOwens/.docker/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
-* * * * * docker run --rm uptime-monitor:v1 >> /tmp/cron_uptime.log 2>&1
+## ⏱️ Container Execution Run Command
+To test your tool containerized locally while passing your hidden credentials and keys safely into the sandbox, use this runtime parameter configuration:
+```bash
+docker run --rm \
+  -e SLACK_WEBHOOK_URL=\$SLACK_WEBHOOK_URL \
+  -v ~/.aws:/root/.aws \
+  chattter-monitor:v1
 ```
-*SRE Engineering Note:* System daemons default to restricted environmental maps (`PATH=/usr/bin:/bin`). We explicitly appended our local application directories so the worker background process can seamlessly locate the isolated Docker binary engine.
+
